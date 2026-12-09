@@ -1,0 +1,30 @@
+mpc_node:
+  ros__parameters:
+
+    controller_type: "mpc"
+
+    # Prediction
+    horizon: 20
+    dt: 0.05
+
+    # State weights
+    q_x: 10.0
+    q_y: 10.0
+    q_theta: 3.0
+
+    # Input weights
+    r_v: 0.5
+    r_omega: 0.2
+
+    # Smoothness weights
+    s_v: 0.1
+    s_omega: 0.1
+
+    # Velocity constraints
+    max_linear_velocity: 0.5
+    min_linear_velocity: 0.0
+    max_angular_velocity: 1.5
+
+    # Acceleration constraints
+    max_linear_acceleration: 0.5
+    max_angular_acceleration: 2.0
