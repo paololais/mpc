@@ -46,6 +46,7 @@ target_compile_features(mpc_core PUBLIC cxx_std_17)
 add_executable(mpc_node src/mpc_node.cpp)
 add_executable(trajectory_node src/trajectory_node.cpp)
 add_executable(simulator_node src/simulator_node.cpp)
+add_executable(results_logger_node src/results_logger_node.cpp)
 
 ament_target_dependencies(mpc_node
   rclcpp
@@ -66,9 +67,15 @@ ament_target_dependencies(simulator_node
   visualization_msgs
 )
 
+ament_target_dependencies(results_logger_node
+  rclcpp
+  nav_msgs
+)
+
 target_link_libraries(mpc_node mpc_core)
 target_link_libraries(trajectory_node mpc_core)
 target_link_libraries(simulator_node mpc_core)
+target_link_libraries(results_logger_node mpc_core)
 
 # --------------------------------------------------
 # Installation
@@ -79,6 +86,7 @@ install(TARGETS
   mpc_node
   trajectory_node
   simulator_node
+  results_logger_node
   EXPORT export_mpc_targets
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
@@ -91,6 +99,7 @@ install(DIRECTORY include/
 
 install(DIRECTORY
   launch
+  rviz
   config
   DESTINATION share/${PROJECT_NAME}
 )
@@ -101,6 +110,20 @@ if(BUILD_TESTING)
   set(ament_cmake_copyright_FOUND TRUE)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_mpc_solver test/test_mpc_solver.cpp)
+
+    target_link_libraries(test_mpc_solver
+        mpc_core
+    )
+
+    ament_target_dependencies(test_mpc_solver Eigen3)
+
+    install(TARGETS test_mpc_solver
+        DESTINATION lib/${PROJECT_NAME}
+    )
 endif()
 
 ament_package()
