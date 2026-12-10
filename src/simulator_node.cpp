@@ -1,12 +1,11 @@
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/twist.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include "mpc/unicycle_model.hpp"
 
 #include <chrono>
 #include <cmath>
 #include <memory>
-
-using namespace std::chrono_literals;
 
 class SimulatorNode : public rclcpp::Node
 {
@@ -15,6 +14,11 @@ public:
   : Node("simulator_node")
   {
     dt_ = declare_parameter<double>("dt", 0.05);
+    const double initial_x = declare_parameter<double>("initial_x", 0.0);
+    const double initial_y = declare_parameter<double>("initial_y", 0.0);
+    const double initial_theta = declare_parameter<double>("initial_theta", 0.0);
+    state_ = mpc::State{initial_x, initial_y, initial_theta};
+    model_ = std::make_unique<mpc::UnicycleModel>(dt_);
 
     cmd_sub_ = create_subscription<geometry_msgs::msg::Twist>(
       "/cmd_vel", 10,
@@ -24,7 +28,9 @@ public:
 
     last_command_time_ = now();
 
-    timer_ = create_wall_timer(50ms, std::bind(&SimulatorNode::update, this));
+    const auto period = std::chrono::duration_cast<std::chrono::nanoseconds>(
+      std::chrono::duration<double>(dt_));
+    timer_ = create_wall_timer(period, std::bind(&SimulatorNode::update, this));
 
     RCLCPP_INFO(get_logger(), "Simulator started.");
   }
@@ -46,12 +52,10 @@ private:
     const double omega = command_age > 0.5 ? 0.0 : omega_;
 
     // Forward Euler integration of the unicycle model.
-    x_ += dt_ * v * std::cos(theta_);
-    y_ += dt_ * v * std::sin(theta_);
-    theta_ += dt_ * omega;
+    state_ = model_->step(state_, mpc::Control{v, omega});
 
     // Keep heading in [-pi, pi].
-    theta_ = std::atan2(std::sin(theta_), std::cos(theta_));
+    state_.theta = std::atan2(std::sin(state_.theta), std::cos(state_.theta));
 
     publishOdometry(v, omega);
   }
@@ -64,14 +68,14 @@ private:
     msg.header.frame_id = "odom";
     msg.child_frame_id = "base_link";
 
-    msg.pose.pose.position.x = x_;
-    msg.pose.pose.position.y = y_;
+    msg.pose.pose.position.x = state_.x;
+    msg.pose.pose.position.y = state_.y;
     msg.pose.pose.position.z = 0.0;
 
     msg.pose.pose.orientation.x = 0.0;
     msg.pose.pose.orientation.y = 0.0;
-    msg.pose.pose.orientation.z = std::sin(theta_ / 2.0);
-    msg.pose.pose.orientation.w = std::cos(theta_ / 2.0);
+    msg.pose.pose.orientation.z = std::sin(state_.theta / 2.0);
+    msg.pose.pose.orientation.w = std::cos(state_.theta / 2.0);
 
     msg.twist.twist.linear.x = v;
     msg.twist.twist.angular.z = omega;
@@ -79,9 +83,8 @@ private:
     odom_pub_->publish(msg);
   }
 
-  double x_ = 0.0;
-  double y_ = 0.0;
-  double theta_ = 0.0;
+  mpc::State state_{};
+  std::unique_ptr<mpc::UnicycleModel> model_;
 
   double v_ = 0.0;
   double omega_ = 0.0;

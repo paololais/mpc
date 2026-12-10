@@ -30,6 +30,7 @@ struct MPCConfig
   double terminal_weight = 2.0;
 
   // Input constraints
+  double min_v = -0.5;
   double max_v = 0.5;
   double max_omega = 1.5;
 
@@ -50,6 +51,7 @@ public:
 
 private:
   MPCConfig config_;
+  UnicycleModel model_;
 };
 
 }  // namespace mpc

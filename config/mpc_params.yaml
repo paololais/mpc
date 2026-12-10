@@ -21,10 +21,10 @@ mpc_node:
     s_omega: 0.1
 
     # Velocity constraints
-    max_linear_velocity: 0.5
+    max_linear_velocity: 1.0
     min_linear_velocity: 0.0
-    max_angular_velocity: 1.5
+    max_angular_velocity: 2.0
 
     # Acceleration constraints
-    max_linear_acceleration: 0.5
-    max_angular_acceleration: 2.0
+    max_linear_acceleration: 1.5
+    max_angular_acceleration: 4.0

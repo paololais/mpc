@@ -11,6 +11,7 @@ int main()
   mpc::MPCConfig config;
   config.horizon = 20;
   config.dt = 0.05;
+  config.min_v = 0.0;
 
   mpc::MPCSolver solver(config);
 
@@ -60,7 +61,8 @@ int main()
             << optimal_control.omega << " rad/s\n";
 
   // Check input limits
-  if (std::abs(optimal_control.v) > config.max_v + 1e-4 ||
+  if (optimal_control.v < config.min_v - 1e-4 ||
+    optimal_control.v > config.max_v + 1e-4 ||
     std::abs(optimal_control.omega) > config.max_omega + 1e-4)
   {
     std::cerr << "Control limits violated!\n";
