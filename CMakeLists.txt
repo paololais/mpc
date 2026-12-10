@@ -16,7 +16,7 @@ find_package(visualization_msgs REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(OsqpEigen REQUIRED)
 
-include_directories(include) 
+include_directories(include)
 
 # --------------------------------------------------
 # Core library: mpc_core

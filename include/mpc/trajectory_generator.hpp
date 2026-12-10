@@ -6,16 +6,17 @@
 namespace mpc
 {
 
-class TrajectoryGenerator{
+class TrajectoryGenerator
+{
 public:
-    TrajectoryGenerator(double a, double b, double omega);
+  TrajectoryGenerator(double a, double b, double omega);
 
-    void generate(double time, State& reference_state, Control& reference_control) const;
+  void generate(double time, State & reference_state, Control & reference_control) const;
 
 private:
-    double a_;
-    double b_;
-    double omega_;
+  double a_;
+  double b_;
+  double omega_;
 };
 
 }  // namespace mpc

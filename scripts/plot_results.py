@@ -13,7 +13,7 @@ def read_csv(filename):
         rows = list(csv.DictReader(csvfile))
 
     if not rows:
-        raise RuntimeError("The CSV file contains no data.")
+        raise RuntimeError('The CSV file contains no data.')
 
     def column(name):
         values = []
@@ -24,6 +24,7 @@ def read_csv(filename):
 
     return {key: column(key) for key in rows[0]}
 
+
 def generate_reference():
     t = np.linspace(0.0, 12.6, 253)
 
@@ -32,9 +33,10 @@ def generate_reference():
 
     return x, y
 
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Plot mobile robot trajectory tracking results."
+        description='Plot mobile robot trajectory tracking results.'
     )
     parser.add_argument(
         '--input',
@@ -104,7 +106,7 @@ def main():
         dpi=200
     )
 
-    print(f"Plots saved in: {args.output_dir}")
+    print(f'Plots saved in: {args.output_dir}')
 
 
 if __name__ == '__main__':

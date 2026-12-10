@@ -46,7 +46,7 @@ def generate_launch_description():
             name='trajectory_node',
             output='screen',
         ),
-        
+
         Node(
             package='mpc',
             executable='mpc_node',
