@@ -102,7 +102,7 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             'initial_theta',
-            default_value='0.0',
+            default_value='0.785',
             description='Initial simulator heading'
         ),
         DeclareLaunchArgument(

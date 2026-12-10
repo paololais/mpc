@@ -16,7 +16,7 @@ public:
     dt_ = declare_parameter<double>("dt", 0.05);
     const double initial_x = declare_parameter<double>("initial_x", 0.0);
     const double initial_y = declare_parameter<double>("initial_y", 0.0);
-    const double initial_theta = declare_parameter<double>("initial_theta", 0.0);
+    const double initial_theta = declare_parameter<double>("initial_theta", 0.785);
     state_ = mpc::State{initial_x, initial_y, initial_theta};
     model_ = std::make_unique<mpc::UnicycleModel>(dt_);
 
