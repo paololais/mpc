@@ -9,13 +9,15 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 class MPCNode : public rclcpp::Node
 {
 public:
   MPCNode()
-  : Node("mpc_node"), config_(makeConfig()), solver_(config_)
+  : Node("mpc_node"), config_(loadConfig()), solver_(config_)
   {
     odom_sub_ =
       create_subscription<nav_msgs::msg::Odometry>(
@@ -28,8 +30,9 @@ public:
 
     cmd_pub_ = create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
 
-    timer_ =
-      create_wall_timer(std::chrono::milliseconds(50), std::bind(&MPCNode::controlLoop, this));
+    const auto period = std::chrono::duration_cast<std::chrono::nanoseconds>(
+      std::chrono::duration<double>(config_.dt));
+    timer_ = create_wall_timer(period, std::bind(&MPCNode::controlLoop, this));
 
     RCLCPP_INFO(get_logger(), "MPC controller started");
   }
@@ -49,10 +52,39 @@ private:
   static mpc::MPCConfig makeConfig()
   {
     mpc::MPCConfig config;
+    config.min_v = -1.5;
     config.max_v = 1.5;
     config.max_omega = 3.5;
     config.max_accel_v = 3.0;
     config.max_accel_omega = 8.0;
+    return config;
+  }
+
+  mpc::MPCConfig loadConfig()
+  {
+    mpc::MPCConfig config = makeConfig();
+    const std::string controller_type = declare_parameter<std::string>("controller_type", "mpc");
+    if (controller_type != "mpc") {
+      throw std::invalid_argument("Only controller_type 'mpc' is supported");
+    }
+
+    config.horizon = declare_parameter<int>("horizon", config.horizon);
+    config.dt = declare_parameter<double>("dt", config.dt);
+    config.q_x = declare_parameter<double>("q_x", config.q_x);
+    config.q_y = declare_parameter<double>("q_y", config.q_y);
+    config.q_theta = declare_parameter<double>("q_theta", config.q_theta);
+    config.r_v = declare_parameter<double>("r_v", config.r_v);
+    config.r_omega = declare_parameter<double>("r_omega", config.r_omega);
+    config.s_v = declare_parameter<double>("s_v", config.s_v);
+    config.s_omega = declare_parameter<double>("s_omega", config.s_omega);
+    config.min_v = declare_parameter<double>("min_linear_velocity", config.min_v);
+    config.max_v = declare_parameter<double>("max_linear_velocity", config.max_v);
+    config.max_omega = declare_parameter<double>(
+      "max_angular_velocity", config.max_omega);
+    config.max_accel_v = declare_parameter<double>(
+      "max_linear_acceleration", config.max_accel_v);
+    config.max_accel_omega = declare_parameter<double>(
+      "max_angular_acceleration", config.max_accel_omega);
     return config;
   }
 

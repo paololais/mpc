@@ -288,11 +288,10 @@ python3 src/mpc/scripts/plot_results.py \
 
 ## MPC tuning
 
-The values below describe the MPC node's current runtime configuration. The
-node uses `MPCConfig` defaults and overrides the limits in `makeConfig()`.
-Although [`config/mpc_params.yaml`](config/mpc_params.yaml) is present, the
-current node does **not** load that file or declare ROS parameters for these
-settings; editing the YAML alone will not change this run.
+The launch file loads [`config/mpc_params.yaml`](config/mpc_params.yaml) and
+passes its values to the MPC node. The node declares matching ROS parameters.
+If the file is missing or malformed, the launch file warns and the node uses
+hard-coded defaults.
 
 | Parameter | Runtime value | Meaning |
 | --- | ---: | --- |
@@ -302,15 +301,29 @@ settings; editing the YAML alone will not change this run.
 | `q_theta` | 3.0 | Heading-deviation weight |
 | `r_v`, `r_omega` | 0.5, 0.2 | Control-deviation weights |
 | `s_v`, `s_omega` | 0.1, 0.1 | Control-change weights |
-| `terminal_weight` | 2.0 | Multiplier on final horizon state penalty |
-| `max_v`, `max_omega` | 1.5 m/s, 3.5 rad/s | Symmetric velocity limits |
-| `max_accel_v`, `max_accel_omega` | 3.0 m/s², 8.0 rad/s² | Acceleration limits |
+| `min_linear_velocity`, `max_linear_velocity` | 0.0, 1.0 m/s | Linear velocity limits |
+| `max_angular_velocity` | 2.0 rad/s | Symmetric angular velocity limit |
+| `max_linear_acceleration`, `max_angular_acceleration` | 1.5 m/s², 4.0 rad/s² | Acceleration limits |
+| `terminal_weight` | 2.0 | Hard-coded multiplier on final horizon state penalty |
 
-The simulator also runs at 0.05 s by default. Increasing state weights favors
-tighter tracking; increasing input or change weights favors smaller or smoother
-commands. Tune one group at a time and record each run. Keep in mind that the
-current logger's global-nearest-pose metric is unreliable around the
+The YAML `dt` is also applied to the simulator, controller timer, and trajectory
+sampling so the model and path use the same interval. Increasing state weights
+favors tighter tracking; increasing input or change weights favors smaller or
+smoother commands. Tune one group at a time and record each run. Keep in mind
+that the current logger's global-nearest-pose metric is unreliable around the
 figure-eight crossing.
+
+The simulator and MPC both use `mpc::UnicycleModel` for forward Euler dynamics
+and linearization. The simulator starts at `(x, y, theta) = (0, 0, 0)` by
+default. The launch file accepts `initial_x`, `initial_y`, and
+`initial_theta` launch arguments:
+
+```bash
+ros2 launch mpc simulation.launch.py \
+  initial_x:=0.0 \
+  initial_y:=0.0 \
+  initial_theta:=0.785
+```
 
 ## Benchmark methodology and next steps
 

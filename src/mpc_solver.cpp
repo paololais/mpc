@@ -46,27 +46,6 @@ void addSquare(
   }
 }
 
-Eigen::Matrix3d stateMatrix(const State & ref, double v_ref, double dt)
-{
-  Eigen::Matrix3d A = Eigen::Matrix3d::Identity();
-
-  A(0, 2) = -dt * v_ref * std::sin(ref.theta);
-  A(1, 2) = dt * v_ref * std::cos(ref.theta);
-
-  return A;
-}
-
-Eigen::Matrix<double, 3, 2> controlMatrix(const State & ref, double dt)
-{
-  Eigen::Matrix<double, 3, 2> B = Eigen::Matrix<double, 3, 2>::Zero();
-
-  B(0, 0) = dt * std::cos(ref.theta);
-  B(1, 0) = dt * std::sin(ref.theta);
-  B(2, 1) = dt;
-
-  return B;
-}
-
 Eigen::Vector3d stateVector(const State & s)
 {
   return Eigen::Vector3d(s.x, s.y, s.theta);
@@ -75,10 +54,11 @@ Eigen::Vector3d stateVector(const State & s)
 }  // namespace
 
 MPCSolver::MPCSolver(const MPCConfig & config)
-: config_(config)
+: config_(config), model_(config.dt)
 {
   if (config_.horizon <= 0 || config_.dt <= 0.0 || config_.max_v <= 0.0 ||
-    config_.max_omega <= 0.0 || config_.max_accel_v <= 0.0 ||
+    config_.min_v > config_.max_v || config_.max_omega <= 0.0 ||
+    config_.max_accel_v <= 0.0 ||
     config_.max_accel_omega <= 0.0 || config_.q_x < 0.0 || config_.q_y < 0.0 ||
     config_.q_theta < 0.0 || config_.r_v < 0.0 ||
     config_.r_omega < 0.0 || config_.s_v < 0.0 || config_.s_omega < 0.0 ||
@@ -209,14 +189,13 @@ bool MPCSolver::solve(
     const State & next_ref = reference_states[k + 1];
     const Control & ref_u = reference_controls[k];
 
-    const Eigen::Matrix3d A = stateMatrix(ref, ref_u.v, config_.dt);
-    const Eigen::Matrix<double, 3, 2> B = controlMatrix(ref, config_.dt);
+    Eigen::Matrix3d A;
+    Eigen::Matrix<double, 3, 2> B;
+    model_.linearize(ref, ref_u, A, B);
 
     // Euler-discretized reference prediction.
-    Eigen::Vector3d predicted(
-      ref.x + config_.dt * ref_u.v * std::cos(ref.theta),
-      ref.y + config_.dt * ref_u.v * std::sin(ref.theta),
-      ref.theta + config_.dt * ref_u.omega);
+    const State predicted_state = model_.step(ref, ref_u);
+    const Eigen::Vector3d predicted = stateVector(predicted_state);
 
     Eigen::Vector3d residual = predicted - stateVector(next_ref);
 
@@ -266,7 +245,7 @@ bool MPCSolver::solve(
     A_triplets.emplace_back(row_v, uIndex(k, 0), 1.0);
     A_triplets.emplace_back(row_w, uIndex(k, 1), 1.0);
 
-    lower(row_v) = -config_.max_v - reference_controls[k].v;
+    lower(row_v) = config_.min_v - reference_controls[k].v;
     upper(row_v) = config_.max_v - reference_controls[k].v;
 
     lower(row_w) = -config_.max_omega - reference_controls[k].omega;

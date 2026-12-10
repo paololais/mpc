@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 
 class TrajectoryNode : public rclcpp::Node
 {
@@ -15,6 +16,11 @@ public:
   TrajectoryNode()
   : Node("trajectory_node"), generator_(2.0, 1.0, 0.5)
   {
+    dt_ = declare_parameter<double>("dt", 0.05);
+    if (!std::isfinite(dt_) || dt_ <= 0.0) {
+      throw std::invalid_argument("Trajectory timestep must be positive and finite");
+    }
+
     path_pub_ = create_publisher<nav_msgs::msg::Path>(
       "/reference_path", rclcpp::QoS(
         1).transient_local());
@@ -36,9 +42,7 @@ private:
     path.header.frame_id = "odom";
 
     constexpr double duration = 12.6;
-    constexpr double dt = 0.05;
-
-    for (double t = 0.0; t <= duration; t += dt) {
+    for (double t = 0.0; t <= duration; t += dt_) {
       mpc::State state;
       mpc::Control control;
 
@@ -65,6 +69,7 @@ private:
   }
 
   mpc::TrajectoryGenerator generator_;
+  double dt_{0.05};
 
   rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr path_pub_;
   rclcpp::TimerBase::SharedPtr timer_;
