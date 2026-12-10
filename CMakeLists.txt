@@ -104,6 +104,12 @@ install(DIRECTORY
   DESTINATION share/${PROJECT_NAME}
 )
 
+enable_testing()
+
+add_test(
+  NAME mpc_solver_test
+  COMMAND test_mpc_solver
+)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
