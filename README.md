@@ -46,9 +46,6 @@ colcon build --packages-select mpc
 source install/setup.bash
 ```
 
-The CI workflow documents the OSQP and OsqpEigen versions used for builds: 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-
 ## Run
 
 ```bash
