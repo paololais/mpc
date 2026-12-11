@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 
 import argparse
@@ -31,7 +32,6 @@ def read_csv(filename):
         data[key] = np.asarray(values)
 
     return data
-
 
 def generate_reference():
     t = np.linspace(0.0, 12.6, 253)
