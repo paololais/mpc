@@ -49,11 +49,6 @@ add_executable(simulator_node src/simulator_node.cpp)
 add_executable(results_logger_node src/results_logger_node.cpp)
 add_executable(pid_node src/pid_node.cpp)
 
-install(TARGETS
-  pid_node
-  DESTINATION lib/${PROJECT_NAME}
-)
-
 ament_target_dependencies(mpc_node
   rclcpp
   geometry_msgs
@@ -116,42 +111,32 @@ install(DIRECTORY
   DESTINATION share/${PROJECT_NAME}
 )
 
-enable_testing()
-
-add_test(
-  NAME mpc_solver_test
-  COMMAND test_mpc_solver
-)
-
 if(BUILD_TESTING)
+  enable_testing()
   find_package(ament_lint_auto REQUIRED)
   set(ament_cmake_copyright_FOUND TRUE)
+
+  add_executable(test_mpc_solver test/test_mpc_solver.cpp)
+  add_executable(test_trajectory test/test_trajectory.cpp)
+  add_executable(test_pid_controller test/test_pid_controller.cpp)
+
+  target_link_libraries(test_mpc_solver mpc_core)
+  target_link_libraries(test_trajectory mpc_core)
+  target_link_libraries(test_pid_controller mpc_core)
+
+  add_test(NAME mpc_solver_test COMMAND test_mpc_solver)
+  add_test(NAME trajectory_test COMMAND test_trajectory)
+  add_test(NAME pid_controller_test COMMAND test_pid_controller)
+
+  install(TARGETS
+    test_mpc_solver
+    test_trajectory
+    test_pid_controller
+    DESTINATION lib/${PROJECT_NAME}
+  )
+
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
-endif()
-
-if(BUILD_TESTING)
-    add_executable(test_mpc_solver test/test_mpc_solver.cpp)
-    add_executable(test_trajectory test/test_trajectory.cpp)
-    add_executable(test_pid_controller test/test_pid_controller.cpp)
-
-    target_link_libraries(test_mpc_solver
-        mpc_core
-    )
-    target_link_libraries(test_trajectory mpc_core)
-    target_link_libraries(test_pid_controller mpc_core)
-
-    ament_target_dependencies(test_mpc_solver Eigen3)
-
-    install(TARGETS test_mpc_solver
-        DESTINATION lib/${PROJECT_NAME}
-    )
-    install(TARGETS test_trajectory test_pid_controller
-        DESTINATION lib/${PROJECT_NAME}
-    )
-
-    add_test(NAME trajectory_test COMMAND test_trajectory)
-    add_test(NAME pid_controller_test COMMAND test_pid_controller)
 endif()
 
 ament_package()
