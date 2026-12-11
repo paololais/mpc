@@ -49,4 +49,43 @@ void TrajectoryGenerator::generate(
   }
 }
 
+TrajectorySpeedProfile::TrajectorySpeedProfile(
+  bool enabled, double change_start, double change_end, double speed_scale)
+: enabled_(enabled),
+  change_start_(change_start),
+  change_end_(change_end),
+  speed_scale_(speed_scale)
+{
+  if (!std::isfinite(change_start_) || !std::isfinite(change_end_) ||
+    !std::isfinite(speed_scale_) || change_start_ < 0.0 ||
+    change_end_ <= change_start_ || speed_scale_ < 0.1 || speed_scale_ > 10.0)
+  {
+    throw std::invalid_argument("Invalid trajectory speed profile.");
+  }
+}
+
+double TrajectorySpeedProfile::phaseTime(double elapsed_time) const
+{
+  if (!std::isfinite(elapsed_time) || elapsed_time < 0.0) {
+    throw std::invalid_argument("Elapsed time must be finite and nonnegative.");
+  }
+  if (!enabled_ || elapsed_time <= change_start_) {
+    return elapsed_time;
+  }
+  if (elapsed_time < change_end_) {
+    return change_start_ + (elapsed_time - change_start_) * speed_scale_;
+  }
+  return change_start_ + (change_end_ - change_start_) * speed_scale_ +
+         elapsed_time - change_end_;
+}
+
+double TrajectorySpeedProfile::speedScale(double elapsed_time) const
+{
+  if (!std::isfinite(elapsed_time) || elapsed_time < 0.0) {
+    throw std::invalid_argument("Elapsed time must be finite and nonnegative.");
+  }
+  return enabled_ && elapsed_time >= change_start_ && elapsed_time < change_end_ ?
+         speed_scale_ : 1.0;
+}
+
 }  // namespace mpc

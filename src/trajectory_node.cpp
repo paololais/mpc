@@ -14,7 +14,12 @@ class TrajectoryNode : public rclcpp::Node
 {
 public:
   TrajectoryNode()
-  : Node("trajectory_node"), generator_(2.0, 1.0, 0.5)
+  : Node("trajectory_node"), generator_(2.0, 1.0, 0.5),
+    speed_profile_(
+      declare_parameter<bool>("speed_variation_enabled", false),
+      declare_parameter<double>("speed_change_start", 5.0),
+      declare_parameter<double>("speed_change_end", 8.0),
+      declare_parameter<double>("speed_scale", 0.6))
   {
     dt_ = declare_parameter<double>("dt", 0.05);
     if (!std::isfinite(dt_) || dt_ <= 0.0) {
@@ -42,11 +47,19 @@ private:
     path.header.frame_id = "odom";
 
     constexpr double duration = 12.6;
-    for (double t = 0.0; t <= duration; t += dt_) {
+    for (double t = 0.0; ; t += dt_) {
+      const double phase_time = speed_profile_.phaseTime(t);
+      if (phase_time > duration) {
+        break;
+      }
+
       mpc::State state;
       mpc::Control control;
 
-      generator_.generate(t, state, control);
+      generator_.generate(phase_time, state, control);
+      const double speed_scale = speed_profile_.speedScale(t);
+      control.v *= speed_scale;
+      control.omega *= speed_scale;
 
       geometry_msgs::msg::PoseStamped pose;
 
@@ -69,6 +82,7 @@ private:
   }
 
   mpc::TrajectoryGenerator generator_;
+  mpc::TrajectorySpeedProfile speed_profile_;
   double dt_{0.05};
 
   rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr path_pub_;

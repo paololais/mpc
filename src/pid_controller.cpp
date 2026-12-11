@@ -1,3 +1,4 @@
+
 #include "mpc/pid_controller.hpp"
 
 #include <algorithm>
@@ -7,87 +8,128 @@
 namespace mpc
 {
 
-namespace
-{
-
-double wrapAngle(double angle)
-{
-  return std::atan2(std::sin(angle), std::cos(angle));
-}
-
-double clamp(double value, double limit)
-{
-  return std::clamp(value, -limit, limit);
-}
-}
-
-PIDController::PIDController(const PIDConfig & config)
-: config_(config)
-{
-  if (config.max_v <= 0.0 || config.max_omega <= 0.0 || config.max_integral < 0.0) {
-    throw std::invalid_argument("Invalid PID configuration");
-  }
-}
-
-Control PIDController::compute(const State & current, const State & reference, double dt)
-{
-  if (dt <= 0.0) {
-    throw std::invalid_argument("PID dt must be positive");
+  namespace
+  {
+    double wrapAngle(double angle)
+    {
+      return std::atan2(std::sin(angle), std::cos(angle));
+    }
   }
 
-  const double dx = reference.x - current.x;
-  const double dy = reference.y - current.y;
-
-  const double distance_error = std::hypot(dx, dy);
-
-  const double desired_heading = std::atan2(dy, dx);
-  const double heading_error = wrapAngle(desired_heading - current.theta);
-
-  double derivative_linear = 0.0;
-  double derivative_angular = 0.0;
-
-  if (!first_iteration_) {
-    derivative_linear = (distance_error - previous_linear_error_) / dt;
-
-    derivative_angular = wrapAngle(heading_error - previous_angular_error_) / dt;
+  PIDController::PIDController(const PIDConfig & config)
+      : config_(config)
+  {
+    if (!std::isfinite(config_.dt) || config_.dt <= 0.0 ||
+      !std::isfinite(config_.kp_linear) || !std::isfinite(config_.ki_linear) ||
+      !std::isfinite(config_.kd_linear) || !std::isfinite(config_.kp_angular) ||
+      !std::isfinite(config_.ki_angular) || !std::isfinite(config_.kd_angular) ||
+      !std::isfinite(config_.min_v) || !std::isfinite(config_.max_v) ||
+      !std::isfinite(config_.max_omega) || !std::isfinite(config_.max_accel_v) ||
+      !std::isfinite(config_.max_accel_omega) || !std::isfinite(config_.max_integral) ||
+      config_.max_v <= 0.0 || config_.min_v > config_.max_v ||
+      config_.min_v > config_.max_accel_v * config_.dt ||
+      config_.max_omega <= 0.0 || config_.max_accel_v <= 0.0 ||
+      config_.max_accel_omega <= 0.0 || config_.max_integral < 0.0)
+    {
+      throw std::invalid_argument("Invalid PID configuration");
+    }
   }
 
-  integral_linear_ += distance_error * dt;
-  integral_angular_ += heading_error * dt;
+  Control PIDController::compute(
+      const State &current,
+      const State &reference,
+      const Control &reference_control,
+      double dt)
+  {
+    if (!std::isfinite(dt) || dt <= 0.0)
+    {
+      throw std::invalid_argument("dt must be positive");
+    }
 
-  integral_linear_ = clamp(integral_linear_, config_.max_integral);
+    const double dx = reference.x - current.x;
+    const double dy = reference.y - current.y;
 
-  integral_angular_ = clamp(integral_angular_, config_.max_integral);
+    const double longitudinal_error =
+        std::cos(current.theta) * dx +
+        std::sin(current.theta) * dy;
 
-  double v = config_.kp_linear * distance_error + config_.ki_linear * integral_linear_ +
-    config_.kd_linear * derivative_linear;
+    const double lateral_error =
+        -std::sin(current.theta) * dx +
+        std::cos(current.theta) * dy;
 
-  double omega = config_.kp_angular * heading_error + config_.ki_angular * integral_angular_ +
-    config_.kd_angular * derivative_angular;
+    const double heading_error =
+        wrapAngle(reference.theta - current.theta);
 
-  // Reduce forward motion when the robot is facing away
-  // from the desired direction.
-  v *= std::max(0.0, std::cos(heading_error));
+    double d_longitudinal = 0.0;
+    double d_heading = 0.0;
 
-  v = std::clamp(v, 0.0, config_.max_v);
-  omega = clamp(omega, config_.max_omega);
+    if (!first_iteration_)
+    {
+      d_longitudinal =
+          (longitudinal_error - previous_linear_error_) / dt;
 
-  previous_linear_error_ = distance_error;
-  previous_angular_error_ = heading_error;
-  first_iteration_ = false;
+      d_heading =
+          (heading_error - previous_angular_error_) / dt;
+    }
 
-  return Control{v, omega};
-}
+    integral_linear_ += longitudinal_error * dt;
+    integral_angular_ += heading_error * dt;
 
-void PIDController::reset()
-{
-  integral_linear_ = 0.0;
-  integral_angular_ = 0.0;
+    integral_linear_ = std::clamp(
+        integral_linear_, -config_.max_integral, config_.max_integral);
 
-  previous_linear_error_ = 0.0;
-  previous_angular_error_ = 0.0;
+    integral_angular_ = std::clamp(
+        integral_angular_, -config_.max_integral, config_.max_integral);
 
-  first_iteration_ = true;
-}
+    Control output;
 
-}  // namespace mpc
+    output.v =
+        reference_control.v +
+        config_.kp_linear * longitudinal_error +
+        config_.ki_linear * integral_linear_ +
+        config_.kd_linear * d_longitudinal;
+
+    output.omega =
+        reference_control.omega +
+        config_.kp_angular * heading_error +
+        config_.ki_angular * integral_angular_ +
+        config_.kd_angular * d_heading +
+        config_.kp_angular * lateral_error;
+
+    const double min_v = std::max(
+      config_.min_v, previous_v_ - config_.max_accel_v * dt);
+    const double max_v = std::min(
+      config_.max_v, previous_v_ + config_.max_accel_v * dt);
+    const double min_omega = std::max(
+      -config_.max_omega, previous_omega_ - config_.max_accel_omega * dt);
+    const double max_omega = std::min(
+      config_.max_omega, previous_omega_ + config_.max_accel_omega * dt);
+
+    output.v = std::clamp(output.v, min_v, max_v);
+
+    output.omega = std::clamp(output.omega, min_omega, max_omega);
+
+    previous_linear_error_ = longitudinal_error;
+    previous_angular_error_ = heading_error;
+    previous_v_ = output.v;
+    previous_omega_ = output.omega;
+
+    first_iteration_ = false;
+
+    return output;
+  }
+
+  void PIDController::reset()
+  {
+    integral_linear_ = 0.0;
+    integral_angular_ = 0.0;
+
+    previous_linear_error_ = 0.0;
+    previous_angular_error_ = 0.0;
+    previous_v_ = 0.0;
+    previous_omega_ = 0.0;
+
+    first_iteration_ = true;
+  }
+
+} // namespace mpc
