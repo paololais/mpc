@@ -1,8 +1,7 @@
 
+from copy import deepcopy
 import math
 import os
-from copy import deepcopy
-import yaml
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -12,6 +11,7 @@ from launch.logging import get_logger
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+import yaml
 
 
 DEFAULT_EXPERIMENT_CONFIG = {
@@ -68,7 +68,8 @@ def load_experiment_config(config_file):
         for section, defaults in DEFAULT_EXPERIMENT_CONFIG.items():
             values = config.get(section)
             if not isinstance(values, dict) or set(values) != set(defaults):
-                raise ValueError(f'{section} must contain exactly {set(defaults)}')
+                raise ValueError(
+                    f'{section} must contain exactly {set(defaults)}')
             for key, default in defaults.items():
                 value = values[key]
                 if isinstance(default, bool):
@@ -97,7 +98,8 @@ def load_experiment_config(config_file):
         if any(common[key] <= 0.0 for key in (
                 'max_linear_velocity', 'max_angular_velocity',
                 'max_linear_acceleration', 'max_angular_acceleration')):
-            raise ValueError('velocity and acceleration limits must be positive')
+            raise ValueError(
+                'velocity and acceleration limits must be positive')
         if (common['min_linear_velocity'] >
                 common['max_linear_acceleration'] * common['dt']):
             raise ValueError(
