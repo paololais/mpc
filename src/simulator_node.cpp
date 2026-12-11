@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 
 class SimulatorNode : public rclcpp::Node
 {
@@ -17,6 +18,23 @@ public:
     const double initial_x = declare_parameter<double>("initial_x", 0.0);
     const double initial_y = declare_parameter<double>("initial_y", 0.0);
     const double initial_theta = declare_parameter<double>("initial_theta", 0.785);
+    disturbance_enabled_ = declare_parameter<bool>("disturbance_enabled", false);
+    disturbance_start_ = declare_parameter<double>("disturbance_start", 5.0);
+    disturbance_end_ = declare_parameter<double>("disturbance_end", 6.0);
+    disturbance_angular_velocity_ =
+      declare_parameter<double>("disturbance_angular_velocity", 0.5);
+    if (!std::isfinite(disturbance_start_) || !std::isfinite(disturbance_end_) ||
+      !std::isfinite(disturbance_angular_velocity_) || disturbance_start_ < 0.0 ||
+      disturbance_end_ <= disturbance_start_)
+    {
+      throw std::invalid_argument("Invalid simulator disturbance configuration");
+    }
+    if (!std::isfinite(dt_) || dt_ <= 0.0 || !std::isfinite(initial_x) ||
+      !std::isfinite(initial_y) || !std::isfinite(initial_theta))
+    {
+      throw std::invalid_argument("Invalid simulator timestep or initial state");
+    }
+
     state_ = mpc::State{initial_x, initial_y, initial_theta};
     model_ = std::make_unique<mpc::UnicycleModel>(dt_);
 
@@ -27,6 +45,7 @@ public:
     odom_pub_ = create_publisher<nav_msgs::msg::Odometry>("/odom", 10);
 
     last_command_time_ = now();
+    simulation_start_time_ = now();
 
     const auto period = std::chrono::duration_cast<std::chrono::nanoseconds>(
       std::chrono::duration<double>(dt_));
@@ -49,7 +68,13 @@ private:
     const double command_age = (now() - last_command_time_).seconds();
 
     const double v = command_age > 0.5 ? 0.0 : v_;
-    const double omega = command_age > 0.5 ? 0.0 : omega_;
+    double omega = command_age > 0.5 ? 0.0 : omega_;
+    const double elapsed_time = (now() - simulation_start_time_).seconds();
+    if (disturbance_enabled_ && elapsed_time >= disturbance_start_ &&
+      elapsed_time < disturbance_end_)
+    {
+      omega += disturbance_angular_velocity_;
+    }
 
     // Forward Euler integration of the unicycle model.
     state_ = model_->step(state_, mpc::Control{v, omega});
@@ -89,8 +114,13 @@ private:
   double v_ = 0.0;
   double omega_ = 0.0;
   double dt_ = 0.05;
+  bool disturbance_enabled_{false};
+  double disturbance_start_{5.0};
+  double disturbance_end_{6.0};
+  double disturbance_angular_velocity_{0.5};
 
   rclcpp::Time last_command_time_{0, 0, RCL_ROS_TIME};
+  rclcpp::Time simulation_start_time_{0, 0, RCL_ROS_TIME};
 
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;

@@ -30,13 +30,13 @@ struct MPCConfig
   double terminal_weight = 2.0;
 
   // Input constraints
-  double min_v = -0.5;
-  double max_v = 0.5;
-  double max_omega = 1.5;
+  double min_v = 0.0;
+  double max_v = 1.0;
+  double max_omega = 2.0;
 
   // Acceleration constraints
-  double max_accel_v = 0.5;
-  double max_accel_omega = 2.0;
+  double max_accel_v = 1.5;
+  double max_accel_omega = 4.0;
 };
 
 class MPCSolver

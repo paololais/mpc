@@ -49,20 +49,9 @@ private:
     return std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
   }
 
-  static mpc::MPCConfig makeConfig()
-  {
-    mpc::MPCConfig config;
-    config.min_v = -1.5;
-    config.max_v = 1.5;
-    config.max_omega = 3.5;
-    config.max_accel_v = 3.0;
-    config.max_accel_omega = 8.0;
-    return config;
-  }
-
   mpc::MPCConfig loadConfig()
   {
-    mpc::MPCConfig config = makeConfig();
+    mpc::MPCConfig config;
     const std::string controller_type = declare_parameter<std::string>("controller_type", "mpc");
     if (controller_type != "mpc") {
       throw std::invalid_argument("Only controller_type 'mpc' is supported");

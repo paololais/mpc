@@ -56,8 +56,16 @@ Eigen::Vector3d stateVector(const State & s)
 MPCSolver::MPCSolver(const MPCConfig & config)
 : config_(config), model_(config.dt)
 {
-  if (config_.horizon <= 0 || config_.dt <= 0.0 || config_.max_v <= 0.0 ||
-    config_.min_v > config_.max_v || config_.max_omega <= 0.0 ||
+  if (config_.horizon <= 0 || !std::isfinite(config_.dt) || config_.dt <= 0.0 ||
+    !std::isfinite(config_.min_v) || !std::isfinite(config_.max_v) ||
+    !std::isfinite(config_.max_omega) || !std::isfinite(config_.max_accel_v) ||
+    !std::isfinite(config_.max_accel_omega) || !std::isfinite(config_.q_x) ||
+    !std::isfinite(config_.q_y) || !std::isfinite(config_.q_theta) ||
+    !std::isfinite(config_.r_v) || !std::isfinite(config_.r_omega) ||
+    !std::isfinite(config_.s_v) || !std::isfinite(config_.s_omega) ||
+    !std::isfinite(config_.terminal_weight) ||
+    config_.max_v <= 0.0 || config_.min_v > config_.max_v ||
+    config_.min_v > config_.max_accel_v * config_.dt || config_.max_omega <= 0.0 ||
     config_.max_accel_v <= 0.0 ||
     config_.max_accel_omega <= 0.0 || config_.q_x < 0.0 || config_.q_y < 0.0 ||
     config_.q_theta < 0.0 || config_.r_v < 0.0 ||

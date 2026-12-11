@@ -47,35 +47,46 @@ add_executable(mpc_node src/mpc_node.cpp)
 add_executable(trajectory_node src/trajectory_node.cpp)
 add_executable(simulator_node src/simulator_node.cpp)
 add_executable(results_logger_node src/results_logger_node.cpp)
+add_executable(pid_node src/pid_node.cpp)
 
-ament_target_dependencies(mpc_node
+install(TARGETS
+  pid_node
+  DESTINATION lib/${PROJECT_NAME}
+  )
+  
+  ament_target_dependencies(mpc_node
   rclcpp
   geometry_msgs
   nav_msgs
   visualization_msgs
-)
-ament_target_dependencies(trajectory_node
+  )
+  ament_target_dependencies(trajectory_node
   rclcpp
   geometry_msgs
   nav_msgs
   visualization_msgs
-)
-ament_target_dependencies(simulator_node
+  )
+  ament_target_dependencies(simulator_node
   rclcpp
   geometry_msgs
   nav_msgs
   visualization_msgs
-)
-
-ament_target_dependencies(results_logger_node
+  )
+  ament_target_dependencies(results_logger_node
   rclcpp
   nav_msgs
-)
+  )
+  ament_target_dependencies(pid_node
+    rclcpp
+    geometry_msgs
+    nav_msgs
+  )
 
 target_link_libraries(mpc_node mpc_core)
 target_link_libraries(trajectory_node mpc_core)
 target_link_libraries(simulator_node mpc_core)
 target_link_libraries(results_logger_node mpc_core)
+target_link_libraries(pid_node mpc_core)
 
 # --------------------------------------------------
 # Installation
@@ -87,6 +98,7 @@ install(TARGETS
   trajectory_node
   simulator_node
   results_logger_node
+  pid_node
   EXPORT export_mpc_targets
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
@@ -120,16 +132,26 @@ endif()
 
 if(BUILD_TESTING)
     add_executable(test_mpc_solver test/test_mpc_solver.cpp)
+    add_executable(test_trajectory test/test_trajectory.cpp)
+    add_executable(test_pid_controller test/test_pid_controller.cpp)
 
     target_link_libraries(test_mpc_solver
         mpc_core
     )
+    target_link_libraries(test_trajectory mpc_core)
+    target_link_libraries(test_pid_controller mpc_core)
 
     ament_target_dependencies(test_mpc_solver Eigen3)
 
     install(TARGETS test_mpc_solver
         DESTINATION lib/${PROJECT_NAME}
     )
+    install(TARGETS test_trajectory test_pid_controller
+        DESTINATION lib/${PROJECT_NAME}
+    )
+
+    add_test(NAME trajectory_test COMMAND test_trajectory)
+    add_test(NAME pid_controller_test COMMAND test_pid_controller)
 endif()
 
 ament_package()
