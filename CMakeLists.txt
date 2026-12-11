@@ -52,35 +52,35 @@ add_executable(pid_node src/pid_node.cpp)
 install(TARGETS
   pid_node
   DESTINATION lib/${PROJECT_NAME}
-  )
-  
-  ament_target_dependencies(mpc_node
+)
+
+ament_target_dependencies(mpc_node
   rclcpp
   geometry_msgs
   nav_msgs
   visualization_msgs
-  )
-  ament_target_dependencies(trajectory_node
+)
+ament_target_dependencies(trajectory_node
   rclcpp
   geometry_msgs
   nav_msgs
   visualization_msgs
-  )
-  ament_target_dependencies(simulator_node
+)
+ament_target_dependencies(simulator_node
   rclcpp
   geometry_msgs
   nav_msgs
   visualization_msgs
-  )
-  ament_target_dependencies(results_logger_node
+)
+ament_target_dependencies(results_logger_node
   rclcpp
   nav_msgs
-  )
-  ament_target_dependencies(pid_node
-    rclcpp
-    geometry_msgs
-    nav_msgs
-  )
+)
+ament_target_dependencies(pid_node
+  rclcpp
+  geometry_msgs
+  nav_msgs
+)
 
 target_link_libraries(mpc_node mpc_core)
 target_link_libraries(trajectory_node mpc_core)
